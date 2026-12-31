@@ -177,8 +177,9 @@ const flat = (cv, sc) => {
 }
 
 /* ---------- the words on the picture: six names, and the rows of the open stack ---------- */
-let demo = false, laid = '', drawn = false                         // demo: the page opened a stack by itself. drawn: flat() draws, not the finished picture
+let demo = false, laid = '', drawn = false, here = 0, early = -1    // demo: the page opened a stack by itself. drawn: flat() draws, not the finished picture. here = the last moment shown, early = a stack that was tapped before it stood
 const lay = (t = 1) => {
+  here = t; if (t < .7) early = -1; else if (early >= 0 && t >= .97) { const i = early; early = -1; setTimeout(() => open(i)) }
   if (live() && !paper.hidden) { paper.hidden = true; stop.classList.remove('drawn') }      // the 3D has come since: the flat drawing goes
   const still = !live() && !drawn, key = [stamp, W, H, t, still].join(); if (key === laid) return; laid = key; board.classList.toggle('off', t < .97); board.classList.toggle('go', o > 0 && o < 1); if (t < .94) return      // the names come all at once: whoever sees them can tap them
   const far = onto(still ? { contain: 1, focus: [.5, .5], shift: [0, 0], ...SV.PLACES.views.plan[P.wide || W >= 600 ? 'laptop' : 'phone'] } : pose(blend(from || view, view, ease(way)))), k = ease(part(o, .1, .9)), b = big(), bw = Math.min(b ? 116 : 90, (W - 8) / 6), nh = b ? 76 : 48
@@ -245,8 +246,12 @@ const home = () => {                                              // the layer o
 }
 layer.addEventListener('close', () => { if (layer.contains(board)) { cur = -1; o = 0; panel.hidden = true; aim(true); home() } names.forEach(b => b.setAttribute('aria-expanded', false)) })      // also when the reader goes back with the phone's own key
 layer.addEventListener('cancel', e => { e.preventDefault(); close() }); shut.onclick = close; undo.onclick = () => { suggest(); sentence(); change(); $('select', picks.first).focus({ preventScroll: true }) }
-doc.addEventListener('keydown', e => { if (e.key === 'Escape' && cur >= 0 && !layer.open) close() }); stop.addEventListener('focusin', () => { if (!demo) seen = true })
-board.addEventListener('focusin', () => { if (board.classList.contains('off') && live() && !layer.open) scrollTo({ top: Math.ceil(S.S + S.R + (P.wide ? Math.max(0, S.T - innerHeight) : 0)), behavior: 'instant' }) })                                             // somebody comes with the keyboard: first the stacks must stand
+doc.addEventListener('keydown', e => { if (e.key === 'Escape' && cur >= 0 && !layer.open) close() }); stop.addEventListener('focusin', e => { if (!demo && e.target.tagName !== 'H2') seen = true })      // the menu puts the focus on the heading. That is not yet somebody who uses the stacks
+const flies = () => board.classList.contains('off') && live() && !layer.open, stand = () => scrollTo({ top: Math.ceil(S.S + S.R + (P.wide ? Math.max(0, S.T - innerHeight) : 0)), behavior: 'instant' })
+board.addEventListener('focusin', () => { if (flies()) stand() })   // somebody comes with the keyboard: first the stacks must stand
+$('.pic').addEventListener('click', e => {                         // the last cubes still fly, but the stacks can be recognised already: a tap lets them land, then its stack opens
+  if (!flies() || here < .7) return; const at = onto(scene(here).pose), x = e.clientX - $('.pic').getBoundingClientRect().left, Q = names.map((_, i) => at([X(i), NORTH, 15])[0]), D = Q.map(q => Math.abs(q - x)), d = Math.min(...D); early = d < .12 * Math.abs(Q[5] - Q[0]) ? D.indexOf(d) : -1; stand()
+})
 names.forEach((b, i) => { b.onclick = () => open(i); const on = () => { if (over !== i && (matchMedia('(hover:hover)').matches || b.matches(':focus-visible'))) { over = i; if (cur < 0) wake() } }, off = () => { if (over === i) { over = -1; wake() } }; b.onpointerenter = on; b.onfocus = on; b.onpointerleave = off; b.onblur = off })
 
 SV.planner = {

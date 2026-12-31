@@ -6,7 +6,7 @@
 const SV = window.SV = window.SV || {}, P = SV.page, el = document.getElementById('declare'), sheet = el && el.querySelector('.sheet')
 if (!P || !sheet) return
 const print = document.querySelector('button.print'), root = document.documentElement
-if (print) { print.onclick = () => { root.classList.add('solo'); window.print() }; addEventListener('afterprint', () => root.classList.remove('solo')) }      // paper: only the declaration, on one page
+if (print) { print.onclick = () => { root.classList.add('solo'); window.print() }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => root.classList.remove('solo'), true) }      // paper: only the declaration, on one page. Until the next tap or key, not until 'afterprint': an iPhone sends that while its print window is still open, and draws the page again after it
 if (!CSS.supports('overflow', 'clip')) return                       // an older browser cannot cut off the edges of a wall that is wider than the screen. It shows the picture and the text
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = t => (t = cl(t), t * t * (3 - 2 * t)), part = (t, a, b) => cl((t - a) / (b - a))
 const X = 1.65, NORTH = 45.05, TOP = 13.1, THICK = .12             // the wall at the west end of the house: where its face stands, its northern edge, its height, its thickness in metres
