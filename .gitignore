@@ -1,0 +1,4 @@
+build.py
+__pycache__/
+# copies of the 3D files for opening the page from a folder. A server never asks for them
+3d/**/*.js
