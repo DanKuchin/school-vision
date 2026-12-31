@@ -16,7 +16,12 @@ const START = {
   up: null,      // { S1, S2, roof, lid }: 0 to 1, this part rises and disappears, so that we can look and fly into what is below it
   ink: 0,        // 1 = no colour left. It leaves from the roof down
   year: -1,      // 0 to 31.6: how many classes have walked out. 0.5 = the first class is on its way
-  people: 1      // 1 = they are there, 0 = they are gone
+  people: 1,     // 1 = they are there, 0 = they are gone
+  list: null,    // other cubes instead of the 200: x, y, z, turn, three sizes, colour. The planner makes them
+  holes: null,   // the edges of empty places, dashed: x, y, z to x, y, z
+  tag: 0,        // changes whenever `list` changes, for the shadows
+  noon: 0,       // 1 = the sun stands high and the shadows are short
+  real: 0        // 1 = the cubes of `list` stand whole beside the finished school
 }
 const C = 4, SHIFT = [0, 5.8, 5.5, 2.9, 2.6, 0, -.3], EXTRA = [0, 4, 4, 3, 3, 3, 3], AIR = 14                   // the same numbers as in model/kit/maquette.py
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = t => (t = clamp(t), t * t * (3 - 2 * t)), mix = (a, b, t) => a + (b - a) * t
@@ -59,7 +64,7 @@ if(uGlass>0.){vec3 v=normalize(uEye-vW);float f=.05+.95*pow(1.-max(dot(n,v),0.),
 if(vT>0.&&i<1.){float k=floor(vT),s=fract(vT)*10.;if(k>14.){float x=(a.x>.5?vH.y:vH.x)/.24,w=fwidth(x),q=abs(fract(x)-.5);c*=mix(smoothstep(.2,.2+max(w,.12),q)*.62+.5,.93,clamp(w*2.-.4,0.,1.));}else c*=texture(uTile,vec3((a.z>.7?vH.xy:a.x>.7?vH.yz:vH.xz)/s,k-1.)).rgb*1.992;}
 float d=max(dot(n,uSunDir),0.);c*=vA+(d>0.&&i<1.?uSun*d*sun(vW,n):vec3(0.));o=vec4(mix(tone(c),uPage,i),uFade);}`
 /* cubes: one block, 200 times */
-const CUBE_V = HEAD + `layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=5)in vec4 iAt;layout(location=6)in vec4 iSize;uniform mat4 uM;uniform vec3 uWood[4];out vec3 vW,vN,vC,vQ;flat out float vK;
+const CUBE_V = HEAD + `layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=5)in vec4 iAt;layout(location=6)in vec4 iSize;uniform mat4 uM;uniform vec3 uWood[6];out vec3 vW,vN,vC,vQ;flat out float vK;
 void main(){float s=sin(iAt.w),c=cos(iAt.w);vec3 q=aP*iSize.xyz,p=vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.z);vN=vec3(aN.x*c-aN.y*s,aN.x*s+aN.y*c,aN.z);vW=p+iAt.xyz;vQ=q+iAt.xyz*1.7;vK=iSize.w;vC=uWood[int(iSize.w+.5)];gl_Position=uM*vec4(vW,1.);}`
 const CUBE_F = HEAD + LIGHT + TONE + `in vec3 vW,vN,vC,vQ;flat in float vK;uniform sampler2DArray uTile;uniform vec3 uSky;uniform vec2 uCut;out vec4 o;
 void main(){if(vW.z<uCut.x)discard;vec3 n=normalize(vN),a=abs(n),c=vC;if(vK<.5){vec2 t=(a.z>.7?vQ.xy:a.x>.7?vQ.zy:vQ.zx)*.1;c*=mix(vec3(1.),texture(uTile,vec3(t,3.)).rgb*1.992,.8);}
@@ -90,7 +95,7 @@ const LINE_F = HEAD + `in vec3 vS;in float vZ,vD,vF;uniform vec4 uPx;uniform vec
 void main(){float s=vS.x/vS.z,y=abs(vS.y/vS.z),n=floor(vD/uPx.w+.5),i=clamp((uInk*24.-(17.-vZ))/5.5,0.,1.);float g=n<1.?1.:smoothstep(-.6,.6,(abs(fract(s/vD*n)-.5)-.20)*vD/n);o=vec4(uCol,clamp(uPx.z*.5+.5-y,0.,1.)*g*i*uAll*vF);}`
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), linear = h => hex(h).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
-const PAGE = hex('#F5F2EA'), DARK = hex('#6E6552'), LINE = hex('#4A4B43'), WOOD = ['#E3C79A', '#2C7F77', '#F6EBD6', '#D15836'].map(linear).flat()
+const PAGE = hex('#F5F2EA'), DARK = hex('#6E6552'), LINE = hex('#4A4B43'), WOOD = ['#E3C79A', '#2C7F77', '#F6EBD6', '#D15836', '#8DB9A9', '#D3C09C'].map(linear).flat()
 const CLOTH = ['#E8E2D4', '#7D8E96', '#4F6B73', '#B9AF9B', '#2F5D5A', '#D9CDB4', '#5B5F58', '#9CA79A', '#C7B48C', '#3E4A55', '#A9B7BC', '#EFEBE2',   '#2F3944', '#4A4640', '#6A6D66', '#3A4F66',   '#C99B78', '#E3BD9C', '#8F6246', '#D8AC88',   '#2B2320', '#4B3426', '#6B4A30', '#1F1C1B'].map(linear).flat()
 const TILE = { paving: [6, 4.8], grass: [7, 9], model_table: [1, 6], kit_plaster_ext: [1, 6], path: [5, 6], court: [12, 5], wood: [15, 0], model_ramp: [1, 6] }
 
@@ -127,7 +132,7 @@ SV.model = async (E, base, lut, signal) => {
   const buf = (d, t = g.ARRAY_BUFFER, u = g.STATIC_DRAW) => { const b = g.createBuffer(); g.bindBuffer(t, b); g.bufferData(t, d, u); return b }
   const vao = f => { const v = g.createVertexArray(); g.bindVertexArray(v); f(); g.bindVertexArray(null); return v }, attr = (i, n, type, norm, stride = 0, off = 0, step = 0) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, type, norm, stride, off); if (step) g.vertexAttribDivisor(i, step) }
   const mesh = m => vao(() => { buf(m.position); attr(0, 3, g.UNSIGNED_SHORT, true); buf(m.normal); attr(2, 2, g.BYTE, true); buf(m.colour); attr(3, 3, g.UNSIGNED_BYTE, true); buf(m.kind); g.enableVertexAttribArray(4); g.vertexAttribIPointer(4, 1, g.UNSIGNED_BYTE, 0, 0); buf(m.index, g.ELEMENT_ARRAY_BUFFER) }), school = mesh(m)
-  const cubes = SV.cubes(), inst = new Float32Array(cubes.length * 8), [bp, bn] = block(); let ib
+  const cubes = SV.cubes(), MOST = 480, inst = new Float32Array(MOST * 8), [bp, bn] = block(); let ib
   const blocks = vao(() => { buf(bp); attr(0, 3, g.FLOAT); buf(bn); attr(1, 3, g.FLOAT); ib = buf(inst, g.ARRAY_BUFFER, g.DYNAMIC_DRAW); attr(5, 4, g.FLOAT, false, 32, 0, 1); attr(6, 4, g.FLOAT, false, 32, 16, 1) })
   const table = vao(() => { buf(new Float32Array([-900, -900, 900, -900, -900, 900, 900, 900])); attr(0, 2, g.FLOAT) }), plateV = vao(() => { buf(new Float32Array([0, 0, 56, 0, 0, 72, 56, 72])); attr(0, 2, g.FLOAT) })
   H.palette[H.names.indexOf('model_table')] = H.palette[H.names.indexOf('model_table')].map(v => v * 1.114)                          // the pattern on the base is a little darker than its paint
@@ -136,7 +141,7 @@ SV.model = async (E, base, lut, signal) => {
   /* lines: six columns of numbers, one row for each edge */
   const nl = ends.length / 6, ends2 = new Uint16Array(nl * 6); for (let i = 0; i < nl; i++) for (let k = 0; k < 6; k++) ends2[i * 6 + k] = ends[k * nl + i]
   const quad = new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), drawing = (from, n) => [n, vao(() => { buf(quad); attr(0, 2, g.FLOAT); buf(ends2.subarray(from * 6, (from + n) * 6)); attr(5, 3, g.UNSIGNED_SHORT, true, 12, 0, 1); attr(6, 3, g.UNSIGNED_SHORT, true, 12, 6, 1) })]
-  const rounds = H.lines.trees || [nl, 0], lines = [drawing(0, rounds[0]), drawing(rounds[0] + rounds[1], nl - rounds[0] - rounds[1])], circles = drawing(...rounds)       // the short pieces of a circle always stay, other short lines go when they get too small to read
+  const rounds = H.lines.trees || [nl, 0], lines = [drawing(0, rounds[0]), drawing(rounds[0] + rounds[1], nl - rounds[0] - rounds[1])], circles = drawing(...rounds), EDGES = 600; let hb; const gaps = vao(() => { buf(quad); attr(0, 2, g.FLOAT); hb = buf(new Float32Array(EDGES * 6), g.ARRAY_BUFFER, g.DYNAMIC_DRAW); attr(5, 3, g.FLOAT, false, 24, 0, 1); attr(6, 3, g.FLOAT, false, 24, 12, 1) })       // the short pieces of a circle always stay, other short lines go when they get too small to read
   /* people */
   const [pp, pn, pb] = person(), K = H.crowd, N = K.length / 4, folk = new Float32Array(N * 8), done = new Float32Array(N / 100).fill(-9); let fbuf
   const crowd = vao(() => { buf(pp); attr(0, 3, g.FLOAT); buf(pn); attr(1, 3, g.FLOAT); buf(pb); attr(2, 1, g.FLOAT); fbuf = buf(folk, g.ARRAY_BUFFER, g.DYNAMIC_DRAW); attr(5, 4, g.FLOAT, false, 32, 0, 1); attr(6, 4, g.FLOAT, false, 32, 16, 1) })
@@ -145,7 +150,11 @@ SV.model = async (E, base, lut, signal) => {
   const SIZE = 2048, depth = g.createTexture(); g.activeTexture(g.TEXTURE7); g.bindTexture(T2, depth); g.texStorage2D(T2, 1, g.DEPTH_COMPONENT24, SIZE, SIZE)
   for (const [k, v] of [[g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE], [g.TEXTURE_COMPARE_FUNC, g.LEQUAL], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(T2, k, v)
   const fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, T2, depth, 0); g.drawBuffers([g.NONE]); g.readBuffer(g.NONE); g.bindFramebuffer(g.FRAMEBUFFER, null)
-  const D = H.sun.dir, X = (l => [D[1] / l, -D[0] / l, 0])(Math.hypot(D[0], D[1])), Y = [X[1] * D[2] - X[2] * D[1], X[2] * D[0] - X[0] * D[2], X[0] * D[1] - X[1] * D[0]].map(v => -v)
+  let D, X, Y, light, noon = -1
+  const sunAt = h => {                                                                                                                            // 0 as on the whole page, 1 high in the sky: short shadows
+    if (h === noon) return; noon = h; const a = H.sun.dir, l = Math.hypot(a[0], a[1]), e = mix(Math.atan2(a[2], l), 1.36, h); D = h ? [a[0] / l * Math.cos(e), a[1] / l * Math.cos(e), Math.sin(e)] : a; light = H.sun.light.map(v => v * a[2] / D[2])
+    X = [a[1] / l, -a[0] / l, 0]; Y = [X[1] * D[2] - X[2] * D[1], X[2] * D[0] - X[0] * D[2], X[0] * D[1] - X[1] * D[0]].map(v => -v)
+  }; sunAt(0)
   const sunView = b => {                                                                                                                          // b = the box that throws and catches shadows
     let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < 8; i++) { const p = [b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]], q = [X, Y, D].map(a => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]); lo = lo.map((v, k) => Math.min(v, q[k])); hi = hi.map((v, k) => Math.max(v, q[k])) }
     const s = [0, 1].map(k => 2 / (hi[k] - lo[k])), z = -2 / (hi[2] - lo[2] + 20)
@@ -154,6 +163,7 @@ SV.model = async (E, base, lut, signal) => {
   let L = null, last = ''
   const place = s => {                                                                                                                            // where every cube is now. Returns how many are on the table or in the air
     let n = 0
+    if (s.list) { n = Math.min(MOST, s.list.length / 8); g.bindBuffer(g.ARRAY_BUFFER, ib); g.bufferSubData(g.ARRAY_BUFFER, 0, s.list, 0, n * 8); return n }
     if (s.cubes > 0) for (const [i, q] of cubes.entries()) {
       const t = i ? clamp((s.cubes - i) / AIR) : 1; if (t <= 0) continue
       const a = ease(s.merge * 1.5 - (q.fly ? .1 + .3 * (i % 7) / 7 : .5 * Math.abs(q.years[0] - 16) / 40)), fall = (1 - t) * (1 - t) * 26, k = clamp(t * 4), hop = q.fly ? Math.sin(Math.PI * a) * 9 : 0, r = i ? ((i * 137 % 11) - 5) * .0018 * (1 - a) : 0
@@ -197,22 +207,22 @@ SV.model = async (E, base, lut, signal) => {
   const HOUSE = ['G', 'S1', 'S2', 'roof', 'hall', 'lid'], there = (s, p) => 1 - ease(((s.up?.[p] || 0) - .35) / .6), open = s => s.lift > .004 || HOUSE.some(p => s.up?.[p] > .004), floors = s => open(s) ? HOUSE.flatMap(p => [p, p + '_in']) : HOUSE      // furniture is only drawn while the house is open
 
   const shadows = (s, n, k) => {
-    const box = s.year >= 0 ? [-20, -80, -1, 60, 76, 16] : [-3, -3, -1, 59, 75, 16 + s.lift * 29], key = [s.garden > .5, s.trees, s.reveal, s.lift, s.cubes, s.merge, s.hop, s.year, s.people > .5, ...HOUSE.map(p => s.up?.[p] || 0)].join(); if (key === last) return; last = key
+    const box = s.year >= 0 ? [-20, -80, -1, 60, 76, 16] : [-3, -3, -1, 59, 75, s.list ? 48 : 16 + s.lift * 29], key = [s.tag, s.noon, s.garden > .5, s.trees, s.reveal, s.lift, s.cubes, s.merge, s.hop, s.year, s.people > .5, ...HOUSE.map(p => s.up?.[p] || 0)].join(); if (key === last) return; last = key
     L = sunView(box); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.viewport(0, 0, SIZE, SIZE); g.clearDepth(1); g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 3)
     g.useProgram(partS.p); g.uniformMatrix4fv(partS.u('uM'), false, L); g.uniform3fv(partS.u('uLo'), H.lo); g.uniform3fv(partS.u('uHi'), H.hi); g.bindVertexArray(school); g.uniform2f(partS.u('uCut'), 99, 1); run(partS, 'base', s); if (s.garden > .5) run(partS, 'site', s); if (s.trees > .02) run(partS, 'trees', s)
     if (s.reveal > 0) { g.uniform2f(partS.u('uCut'), s.reveal, 1); floors(s).forEach(p => there(s, p.replace('_in', '')) > .5 && run(partS, p, s)) }
-    if (n) { g.useProgram(cubeS.p); g.uniformMatrix4fv(cubeS.u('uM'), false, L); g.uniform2f(cubeS.u('uCut'), s.reveal > 0 ? s.reveal : -9, -1); g.bindVertexArray(blocks); g.drawArraysInstanced(g.TRIANGLES, 0, bp.length / 3, n) }
+    if (n) { g.useProgram(cubeS.p); g.uniformMatrix4fv(cubeS.u('uM'), false, L); g.uniform2f(cubeS.u('uCut'), s.reveal > 0 && !s.real ? s.reveal : -9, -1); g.bindVertexArray(blocks); g.drawArraysInstanced(g.TRIANGLES, 0, bp.length / 3, n) }
     if (k && s.people > .5) { g.useProgram(crowdS.p); g.uniformMatrix4fv(crowdS.u('uM'), false, L); g.uniform2f(crowdS.u('uCut'), 99, 1); g.bindVertexArray(crowd); g.drawArraysInstanced(g.TRIANGLES, 0, pp.length / 3, k) }
     g.disable(g.POLYGON_OFFSET_FILL); g.bindVertexArray(null); g.bindFramebuffer(g.FRAMEBUFFER, null)
   }
   const use = (P, cam, s) => {
-    g.useProgram(P.p); g.uniformMatrix4fv(P.u('uM'), false, cam.M); g.activeTexture(g.TEXTURE0); g.bindTexture(T2, depth); g.uniform1i(P.u('uShadow'), 0); g.uniformMatrix4fv(P.u('uL'), false, L); g.uniform3fv(P.u('uSunDir'), D); g.uniform3fv(P.u('uSun'), H.sun.light); g.uniform1f(P.u('uTexel'), 1 / SIZE)
+    g.useProgram(P.p); g.uniformMatrix4fv(P.u('uM'), false, cam.M); g.activeTexture(g.TEXTURE0); g.bindTexture(T2, depth); g.uniform1i(P.u('uShadow'), 0); g.uniformMatrix4fv(P.u('uL'), false, L); g.uniform3fv(P.u('uSunDir'), D); g.uniform3fv(P.u('uSun'), light); g.uniform1f(P.u('uTexel'), 1 / SIZE)
     g.uniform3fv(P.u('uPage'), PAGE); g.uniform3fv(P.u('uSky'), H.sky); g.uniform1f(P.u('uInk'), s.ink); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_3D, lut); g.uniform1i(P.u('uLut'), 1); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D_ARRAY, E.tiles); g.uniform1i(P.u('uTile'), 2); return P
   }
   const blend = on => { on ? g.enable(g.BLEND) : g.disable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA) }
 
   const draw = (state, cam, view) => {
-    const s = { ...START, ...state }, n = s.reveal < 14 ? place(s) : 0, k = s.year >= 0 && s.people > 0 ? walk(s.year) : 0; shadows(s, n, k); g.viewport(...view); g.enable(g.DEPTH_TEST); g.enable(g.CULL_FACE); g.depthFunc(g.LESS); blend(false)
+    const s = { ...START, ...state }, n = s.reveal < 14 || s.real ? place(s) : 0, k = s.year >= 0 && s.people > 0 ? walk(s.year) : 0; sunAt(s.noon); shadows(s, n, k); g.viewport(...view); g.enable(g.DEPTH_TEST); g.enable(g.CULL_FACE); g.depthFunc(g.LESS); blend(false)
     let P = use(floor, cam, s); g.uniform1f(P.u('uZ'), -.92); g.uniform3fv(P.u('uDark'), DARK); g.uniform4f(P.u('uBase'), -2.4, -2.4, 58.4, 74.4); g.bindVertexArray(table); g.drawArrays(g.TRIANGLE_STRIP, 0, 4)
     if (s.garden < 1) { P = use(PLATE, cam, s); g.uniform1f(P.u('uZ'), -.0205); g.uniform3fv(P.u('uC'), H.palette[H.names.indexOf('model_table')]); g.bindVertexArray(plateV); g.drawArrays(g.TRIANGLE_STRIP, 0, 4) }
     const building = () => { P = use(parts, cam, s); g.uniform3fv(P.u('uLo'), H.lo); g.uniform3fv(P.u('uHi'), H.hi); g.uniform1f(P.u('uRange'), H.range); g.uniform4fv(P.u('uPal'), pal); g.uniform3fv(P.u('uEye'), cam.eye); g.uniform1f(P.u('uOpen'), clamp(Math.max(s.lift, ...Object.values(s.up || {})) * 3)); g.uniform1f(P.u('uFade'), 1); g.uniform1f(P.u('uGlass'), 0); g.uniform2f(P.u('uCut'), 99, 1); g.bindVertexArray(school) }
@@ -229,12 +239,13 @@ SV.model = async (E, base, lut, signal) => {
         g.uniform1f(P.u('uFade'), a); g.colorMask(false, false, false, false); run(P, p, s); g.colorMask(true, true, true, true); g.depthFunc(g.LEQUAL); blend(true); run(P, p, s); blend(false); g.depthFunc(g.LESS); g.uniform1f(P.u('uFade'), 1)
       }
     }
-    if (n) { P = use(cube, cam, s); g.uniform3fv(P.u('uWood'), WOOD); g.uniform2f(P.u('uCut'), s.reveal > 0 ? s.reveal : -9, 1); g.bindVertexArray(blocks); g.drawArraysInstanced(g.TRIANGLES, 0, bp.length / 3, n); E.drawn += n * bp.length / 9 }
+    if (n) { P = use(cube, cam, s); g.uniform3fv(P.u('uWood'), WOOD); g.uniform2f(P.u('uCut'), s.reveal > 0 && !s.real ? s.reveal : -9, 1); g.bindVertexArray(blocks); g.drawArraysInstanced(g.TRIANGLES, 0, bp.length / 3, n); E.drawn += n * bp.length / 9 }
     if (k) { P = use(crowdP, cam, s); g.uniform3fv(P.u('uCloth'), CLOTH); g.uniform1f(P.u('uFade'), s.people); g.bindVertexArray(crowd); const go = () => g.drawArraysInstanced(g.TRIANGLES, 0, pp.length / 3, k); if (s.people < 1) { g.colorMask(false, false, false, false); go(); g.colorMask(true, true, true, true); g.depthFunc(g.LEQUAL); blend(true) } go(); blend(false); g.depthFunc(g.LESS); E.drawn += k * pp.length / 9 }
     if (s.reveal > 0) { building(); g.uniform2f(P.u('uCut'), s.reveal, 1); g.uniform1f(P.u('uGlass'), 1); blend(true); g.depthMask(false); HOUSE.forEach(p => { const a = there(s, p); if (a > 0) { g.uniform1f(P.u('uFade'), a); run(P, p + '_glass', s) } }); g.depthMask(true); blend(false) }
+    const px = s.px || 1, small = view[2] / px < 600, pen = (lo, hi, ink, thick, dash) => { P = lineP; g.useProgram(P.p); g.uniformMatrix4fv(P.u('uM'), false, cam.M); g.uniform3fv(P.u('uLo'), lo); g.uniform3fv(P.u('uHi'), hi); g.uniform3fv(P.u('uEye'), cam.eye); g.uniform4f(P.u('uPx'), view[2], view[3], thick * px, dash * px); g.uniform3fv(P.u('uCol'), LINE); g.uniform1f(P.u('uInk'), ink); g.uniform1f(P.u('uAll'), 1); g.disable(g.CULL_FACE); g.depthMask(false); g.depthFunc(g.LEQUAL); blend(true) }
+    if (s.holes?.length) { pen([0, 0, 0], [1, 1, 1], 2, small ? 1.25 : 1.7, small ? 5.5 : 8.5); const n = Math.min(EDGES, s.holes.length / 6); g.bindBuffer(g.ARRAY_BUFFER, hb); g.bufferSubData(g.ARRAY_BUFFER, 0, s.holes, 0, n * 6); g.uniform1f(P.u('uKeep'), 1); g.bindVertexArray(gaps); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); blend(false); g.depthMask(true); g.depthFunc(g.LESS); E.drawn += n * 2 }
     if (s.ink > .01) {
-      P = lineP; g.useProgram(P.p); g.uniformMatrix4fv(P.u('uM'), false, cam.M); g.uniform3fv(P.u('uLo'), H.lo); g.uniform3fv(P.u('uHi'), H.hi); const px = s.px || 1; g.uniform3fv(P.u('uEye'), cam.eye); g.uniform4f(P.u('uPx'), view[2], view[3], (view[2] / px < 600 ? .85 : 1.15) * px, (view[2] / px < 600 ? 5.5 : 8.5) * px); g.uniform3fv(P.u('uCol'), LINE); g.uniform1f(P.u('uInk'), s.ink); g.uniform1f(P.u('uAll'), 1)
-      g.disable(g.CULL_FACE); g.depthMask(false); g.depthFunc(g.LEQUAL); blend(true); for (const [q, v] of [...lines, circles]) if (q) { g.uniform1f(P.u('uKeep'), v === circles[1] ? 1 : 0); g.bindVertexArray(v); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, q) } blend(false); g.depthMask(true); g.depthFunc(g.LESS); E.drawn += nl * 2
+      pen(H.lo, H.hi, s.ink, small ? .85 : 1.15, small ? 5.5 : 8.5); for (const [q, v] of [...lines, circles]) if (q) { g.uniform1f(P.u('uKeep'), v === circles[1] ? 1 : 0); g.bindVertexArray(v); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, q) } blend(false); g.depthMask(true); g.depthFunc(g.LESS); E.drawn += nl * 2
     }
     g.bindVertexArray(null)
   }

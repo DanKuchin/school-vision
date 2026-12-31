@@ -9,18 +9,18 @@ const WIDE = matchMedia('(min-width:900px) and (min-aspect-ratio:1/1),(orientati
 let wide = WIDE.matches
 
 /* ---------- the stops of the page and where they lie ---------- */
-const stops = $$('.stop').map((el, i) => ({ i, el, name: el.id, kind: el.dataset.kind, pic: $('.pic', el), text: $('.text', el), col: $('.wall>.col', el), live: false, S: 0, H: 0, P: 0, R: 0, T: 0 }))
+const stops = $$('.stop').map((el, i) => ({ i, el, name: el.id, kind: el.dataset.kind, pic: $('.pic', el), text: $('.text', el), col: $('.wall>.col', el), then: el.id === 'plan' ? $('.then', el) : null, live: false, stays: el.id === 'plan', S: 0, H: 0, P: 0, R: 0, T: 0, L: 0 }))
 const byName = Object.fromEntries(stops.map(s => [s.name, s])), num = (el, n) => parseFloat(getComputedStyle(el).getPropertyValue(n)) || 0
 let V = innerHeight, y = scrollY, Y = y, moved = 0
 
 const fit = () => {                                               // a text that does not fit beside its picture must not stand still: this stop gets no way to scroll
   wide = WIDE.matches; const q = doc.createElement('div'); q.style.cssText = 'position:absolute;visibility:hidden;height:100svh'; doc.body.append(q); const small = q.offsetHeight || innerHeight; q.remove()
   const b = $('.label'), h = b && $('.col', b.closest('.stop')); if (h) { b.hidden = false; b.hidden = h.getBoundingClientRect().bottom > b.getBoundingClientRect().top && h.getBoundingClientRect().left < b.getBoundingClientRect().right }      // very large text: the words of the first screen need the place
-  for (const s of stops) if (s.text) { s.tight = !wide && s.col.offsetHeight + 20 > small - s.pic.offsetHeight; if (wide) s.el.style.setProperty('--t', s.text.offsetHeight + 'px') }
+  for (const s of stops) if (s.text) { s.tight = !wide && s.col.offsetHeight + 20 > small - s.pic.offsetHeight; if (wide) { if (s.then) { s.then.style.marginTop = 0; s.then.style.marginTop = Math.max(0, innerHeight - s.then.offsetTop) + 'px' } s.el.style.setProperty('--t', (s.then ? s.then.offsetTop : s.text.offsetHeight) + 'px') } else if (s.then) s.then.style.marginTop = '' }      // then = the last part of the text. On a laptop it comes when the reader scrolls on, the picture still stands there
 }
 const measure = () => {
   V = innerHeight
-  for (const s of stops) { s.S = s.el.getBoundingClientRect().top + scrollY; s.H = s.el.offsetHeight; s.P = s.pic.offsetHeight; s.T = wide && s.text ? s.text.offsetHeight : 0; s.R = root.classList.contains('live') && s.text && !s.el.classList.contains('still') ? num(s.el, wide ? '--hold' : '--run') : 0 }
+  for (const s of stops) { s.S = s.el.getBoundingClientRect().top + scrollY; s.H = s.el.offsetHeight; s.P = s.pic.offsetHeight; s.T = !wide || !s.text ? 0 : s.then ? s.then.offsetTop : s.text.offsetHeight; s.R = root.classList.contains('live') && (s.text || s.name === 'declare') && !s.el.classList.contains('still') ? num(s.el, wide ? '--hold' : '--run') : 0; const p = stops[s.i - 1]; s.L = !wide && s.R && p ? cl(p.H - p.R - p.P - 8, 0, num(s.el, '--lead')) : 0 }      // L: so much earlier the movement may begin on a phone, while the picture still slides in
 }
 
 /* ---------- the way of the camera. Metres, z up, north is +y ---------- */
@@ -66,13 +66,17 @@ const SEEN = {
   years: t => ({ pose: view('years'), state: { ...FULL, hop: part(t, .02, .12), cubes: 1 + 219 * part(t, .1, .56), merge: part(t, .62, .8), reveal: t < .78 ? 0 : t >= .98 ? 99 : 16.5 * part(t, .78, .96), garden: part(t, .84, .97), trees: ease(part(t, .84, 1)) } }),
   floors: t => ({ pose: arc(view('years'), view('floors'), ease(t)), state: { ...FULL, lift: ease(t) } }),
   graduates: t => ({ pose: view('graduates'), state: { ...FULL, year: mix(.45, 31.6, t) } }),
-  open: t => ({ pose: view('open'), state: { ...FULL, ink: t } })
+  open: t => ({ pose: view('open'), state: { ...FULL, ink: t } }),
+  plan: t => SV.planner.scene(t),
+  declare: t => SV.wall.scene(t)
 }
 const seen = (s, t, A, keep) => SEEN[s.name] ? SEEN[s.name](t) : inRoom(s.name, t, A || (s.name === 'square' ? view('floors') : null), keep)
 const upwards = s => s.kind === 'room'                             // we leave every room the way we came: up through the open roof, or on foot through the door
 const shared = s => { const p = stops[s.i - 1]; return wide && p?.live && upwards(p) && PLACE.rooms[s.name]?.up ? PLACE.rooms[p.name].up.filter(q => PLACE.rooms[s.name].up.includes(q)) : [] }      // from room to room on a laptop these parts stay open
 const between = (p, s, a) => {                                    // laptop: from the end of one stop to the beginning of the next
+  if (s.name === 'declare') return SV.wall.come(a, small())
   const B = seen(s, 0, null, shared(s)); if (!p?.live || (p.kind === 'room' && !upwards(p))) return B
+  if (p.name === 'plan') { const k = ease(a), X = seen(p, 1 - part(a, 0, .72)); return { pose: arc(seen(p, 1).pose, B.pose, k), state: a < .72 ? X.state : B.state } }      // the cubes become the school again
   const A = seen(p, 1); if (p.kind !== 'room') { const k = ease(a), people = A.state.year >= 0 && B.state.year < 0; return { pose: arc(A.pose, B.pose, k), state: { ...B.state, lift: mix(A.state.lift, B.state.lift, k), ink: mix(A.state.ink, B.state.ink, k), ...(people && a < .6 ? { year: A.state.year, people: 1 - a / .6 } : {}) } } }
   const mid = arc(p.name === 'square' ? view('floors') : over(PLACE.rooms[p.name]), B.pose, ease(a)), X = inRoom(p.name, 1 - a, mid, shared(s)); if (p.name === 'square') X.state.lift = 0
   const up = FEET[p.name] || p.name === 'roof' ? Object.fromEntries(Object.entries(B.state.up || {}).map(([k, v]) => [k, v * ease(part(a, .5, .86))])) : { ...B.state.up, ...X.state.up }      // seen from the door or from the roof the house is whole. It opens when we are above it
@@ -81,7 +85,7 @@ const between = (p, s, a) => {                                    // laptop: fro
 
 /* ---------- the live view ---------- */
 let E = null, M = null, dead = !root.classList.contains('live'), canvas = null, stage = dead ? null : doc.createElement('div'), holder = null, snap = null, snapOf = null, last = '', dirty = false, frames = [], grade = 0, fresh = 0
-const packs = {}, PAGE = [245 / 255, 242 / 255, 234 / 255], alive = s => !dead && !!M && (s.kind === 'model' ? s.name !== 'opening' : s.kind === 'room' && !!packs[PACK[s.name] || s.name]?.room)
+const packs = {}, PAGE = [245 / 255, 242 / 255, 234 / 255], alive = s => !dead && !!M && (s.kind === 'model' ? s.name !== 'opening' && (s.name !== 'plan' || !!SV.planner) && (s.name !== 'declare' || !!SV.wall) : s.kind === 'room' && !!packs[PACK[s.name] || s.name]?.room)
 const density = rest => Math.min(devicePixelRatio || 1, rest && !grade ? 3 : [2, 1.5, 1][grade])
 const size = (w, h, d) => { const W = Math.round(w * d), H = Math.round(h * d); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H } }
 const paint = sc => {
@@ -92,20 +96,24 @@ const paint = sc => {
 }
 
 /* where are we? the stop, its progress, and what the canvas has to show */
-const REST = () => wide ? .78 : .94
+const REST = s => s.name === 'declare' ? 1 : !wide ? .94 : s.stays ? .6 : .78                  // the last part of the way nothing moves. Longer where the reader has something to do
 const now = at => {
   let i = 0
   if (wide) {
     while (i < stops.length - 1 && at >= stops[i + 1].S - V) i++
-    const s = stops[i], p = stops[i - 1], a = cl((at - s.S + V) / V), long = Math.max(0, s.T - V), r = s.R ? (s.name === 'graduates' ? cl((at - s.S) / (long + s.R)) : cl((at - s.S - long) / s.R)) : +(at >= s.S), t = cl(r / REST())
+    const s = stops[i], p = stops[i - 1], a = cl((at - s.S + V) / V), long = Math.max(0, s.T - V), r = s.R ? (s.name === 'graduates' || s.stays ? cl((at - s.S) / (long + s.R)) : cl((at - s.S - long) / s.R)) : +(at >= s.S), t = cl(r / REST(s))
     if (s.live) return a < 1 ? { s, p, t: 0, key: s.name + 'a' + a.toFixed(4), scene: () => between(p, s, a) } : { s, t, key: s.name + t.toFixed(4), scene: () => seen(s, t, null, shared(s)), rest: t >= 1 }
     return p?.live && a < 1 ? { s: p, t: 1, key: p.name + '1.0000', scene: () => seen(p, 1), leaving: true } : { s, t }
   }
-  while (i < stops.length - 1 && at >= (i ? stops[i].S + stops[i].R + stops[i].P : -1)) i++                                    // the picture above is covered: the live view goes on to the next one
-  const s = stops[i], r = s.R ? cl((at - s.S) / s.R) : +(at >= s.S), t = cl(r / REST())
+  while (i < stops.length - 1 && at >= (!i ? -1 : stops[i].stays ? stops[i].S + stops[i].H - 1 : stops[i].S + stops[i].R + stops[i].P)) i++                                    // the picture above is covered: the live view goes on to the next one
+  const s = stops[i], r = s.R ? cl((at - s.S + s.L) / (s.R + s.L)) : +(at >= s.S), t = cl(r / REST(s))
   return s.live ? { s, t, key: s.name + t.toFixed(4), scene: () => seen(s, t), rest: t >= 1 } : { s, t }
 }
 
+const small = () => byName.years?.pic.offsetWidth || 0                // laptop: the width of the picture beside the words
+const join = () => {                                              // the camera follows the finger softly. But where the painted wall becomes the page it must be exactly on time
+  const s = byName.declare; if (!s?.live) return Y; const e = s.S + s.R, at = mix(Y, y, ease(1 - Math.abs(y - e) / (.6 * V))); return y >= e && y < s.S + s.H ? Math.max(at, e) : at
+}
 const settle = () => {                                            // which stops are live. A stop only changes while nobody sees it
   let changed = false
   for (const s of stops) if (s.kind === 'model' || s.kind === 'room') {
@@ -128,19 +136,21 @@ let raf = 0, before = 0, asked = -1, lent = false, touched = false
 const kick = () => { moved = performance.now(); if (!raf) raf = requestAnimationFrame(tick) }
 const tick = time => {
   raf = 0; if (lent) return; y = scrollY; const dt = Math.min(100, time - before || 16); before = time; Y = Math.abs(y - Y) > 1.6 * V ? y : mix(y, Y, Math.exp(-dt / 65)); if (Math.abs(y - Y) < .4) Y = y
-  chapter(); park(); film(); fade(); if (dead || !E) { if (Y !== y) raf = requestAnimationFrame(tick); return }
-  settle(); const f = now(wide ? Y : Math.max(Y, 0)), s = f.s, home = wide ? stage : s.live ? s.pic : null, going = Y !== y
+  chapter(); park(); film(); fade(); leave(); if (dead || !E) { if (Y !== y) raf = requestAnimationFrame(tick); return }
+  settle(); const f = now(Math.max(join(), 0)), s = f.s, home = wide ? stage : s.live ? s.pic : null, G = SV.planner, D = byName.declare?.live ? byName.declare : null, mine = !!G && s.name === 'plan' && s.live && !f.leaving, busy = !!G && !!byName.plan?.live && G.step(time), going = busy || Y !== y      // busy: also when the reader has already gone on, an open stack still closes
   if (home && holder !== home) {
     if (!wide && holder && snapOf !== holder.stop && holder.stop?.live && holder.stop.i > s.i) { drop(); photograph(holder.stop) }                                    // going up: the stop below keeps its first frame
     home.prepend(canvas); holder = home; home.stop = s; last = ''
   }
   if (!wide) { const n = stops[s.i + 1]; if (n?.live && snapOf !== n && n.S < y + 3 * V) { drop(); photograph(n) } }      // also during a quick swipe: the next picture must never come up empty
   for (const q of stops) if (q.live) { q.el.classList.toggle('rest', q.kind === 'room' && q === s && !!f.rest && !f.leaving); q.el.classList.toggle('gone', wide && (q.i < s.i || !!f.leaving)) }
+  if (stage) stage.classList.toggle('full', wide && s === D && !f.leaving); if (D && s !== D) SV.wall.lay(s.i > D.i ? null : { wall: 0 })
   if (f.scene && home) {
-    const rest = !going, w = home.clientWidth, h = home.clientHeight, cover = f.rest && s.kind === 'room' && s.shownAt && time - s.shownAt > 400, key = f.key + w + 'x' + h + (rest && !cover ? 'r' : '')
+    const rest = !going, w = home.clientWidth, h = home.clientHeight, cover = f.rest && s.kind === 'room' && s.shownAt && time - s.shownAt > 400, key = f.key + (busy || mine || stops[s.i - 1]?.name === 'plan' && G ? '#' + G.stamp : '') + w + 'x' + h + (rest && !cover ? 'r' : '')
     if (f.rest && !s.shownAt) s.shownAt = time; if (!f.rest) s.shownAt = 0
-    if (key !== last && !(cover && last)) { size(w, h, density(rest)); paint(f.scene()); last = key; if (snapOf === s) drop(); if (s.name === 'graduates') count(f.t); if (going) pace(dt, time) }
+    if (key !== last && !(cover && last)) { size(w, h, density(rest)); const sc = f.scene(); paint(sc); last = key; if (s === D) SV.wall.lay(sc); if (snapOf === s) drop(); if (s.name === 'graduates') count(f.t); if (going) pace(dt, time) }
   }
+  if (G && byName.plan?.live) { G.lay(mine ? f.t : 0); G.rest(mine && !!f.rest && Y === y); if (!mine || !f.rest) G.away() }
   if (going) raf = requestAnimationFrame(tick)
   if (y > 40) touched = true; if (touched && (dirty || s.i !== asked)) { dirty = false; asked = s.i; fetchNext() }              // every new stop asks for the rooms that come after it. Nobody pays for a room before the first scroll
 }
@@ -148,7 +158,7 @@ const pace = (dt, time) => {                                      // too slow on
   if (time - fresh < 500) return; frames.push(dt); if (frames.length < 50) return
   const m = frames.slice(10).sort((a, b) => a - b)[20]; frames = []; if (m > 50) { if (++grade > 2) quit(); last = '' }
 }
-const quit = () => { dead = true; for (const s of stops) { s.live = false; s.el.classList.remove('on', 'rest') } canvas?.remove(); drop(); holder = null; settle(); const w = $('button.walk'), d = $('dialog.tour'); if (w) w.hidden = true; if (d?.open) shut(d) }
+const quit = () => { dead = true; lent = false; leave(); for (const s of stops) { s.live = false; s.el.classList.remove('on', 'rest') } canvas?.remove(); drop(); holder = null; SV.wall?.lay(null); stage.classList.remove('full'); settle(); const w = $('button.walk'), d = $('dialog.tour'); if (w) w.hidden = true; if (d?.open) shut(d); SV.planner?.wake() }
 
 /* ---------- loading: first the model, then room by room, always the next one the reader will reach ---------- */
 const quiet = SV.quiet = async (most = 2500) => { const t = performance.now(); while (performance.now() - moved < 160 && performance.now() - t < most) await new Promise(r => setTimeout(r, 50)); await new Promise(r => requestAnimationFrame(r)) }
@@ -167,7 +177,7 @@ const need = async id => {                                         // the free w
   try { packs[id].room = await E.loadRoom(`3d/${id}/${id}`) } catch (e) { packs[id].failed = true; SV.trouble = String(e) }
   busy = false; return !!packs[id].room
 }
-const lend = el => { lent = true; drop(); el.prepend(canvas) }, give = () => { lent = false; if (canvas) canvas.remove(); holder = null; last = ''; kick() }
+const lend = el => { lent = true; drop(); el.prepend(canvas) }, give = home => { lent = false; if (home && canvas) { home.prepend(canvas); holder = home } else { canvas?.remove(); holder = null } last = ''; kick() }
 const boot = async () => {
   canvas = doc.createElement('canvas'); canvas.className = 'gl'; canvas.setAttribute('aria-hidden', 'true'); E = SV.engine(canvas); if (!E) return quit()
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); quit() })
@@ -178,7 +188,7 @@ const boot = async () => {
   settle(); dirty = true; kick()
 }
 if (stage) { stage.className = 'stage'; doc.body.prepend(stage) }
-const layout = () => { fit(); if (stage) { stage.style.width = wide ? (byName.years?.pic.offsetWidth || 0) + 'px' : ''; stage.hidden = !wide } measure(); last = ''; if (wide) drop(); kick() }
+const layout = () => { fit(); if (stage) { stage.style.width = wide ? small() + 'px' : ''; stage.hidden = !wide } SV.wall?.fit(); measure(); last = ''; if (wide) drop(); kick() }
 
 /* ---------- small things that move ---------- */
 const count = t => { const n = Math.floor(cl(mix(.45, 31.6, t), 1, 30)); if (n !== count.n) { count.n = n; for (const q of $$('.count .y')) q.textContent = n; for (const q of $$('.count .g')) q.textContent = (n * 100).toLocaleString('en-US') } }
@@ -194,13 +204,17 @@ const fade = () => {                                              // the last ch
   if (s.ready && !s.over.isConnected && (s.S > y + V - 40 || s.S + s.H < y)) s.pic.append(s.over)                                          // only while nobody sees it
   if (s.over?.isConnected) { const r = s.R ? cl((y - s.S - (wide ? Math.max(0, s.T - V) : 0)) / s.R) : 1, k = (1 - ease(part(r, .12, .86))).toFixed(3); if (s.k !== k) s.over.style.opacity = s.k = k }
 }
+const leave = () => {                                             // laptop: the drawn school grows over the place of these words. So they go first
+  const s = byName.open, D = byName.declare; if (!s?.text || !D) return
+  const o = wide && D.live && !dead ? 1 - part(Y, D.S - .8 * V, D.S - .66 * V) : 1; if (s.o !== o) s.text.style.opacity = (s.o = o) < 1 ? o.toFixed(2) : ''
+}
 
 /* ---------- the way through the chapters ---------- */
 const pill = $('.pill'), menu = $('dialog.menu'), left = pill && $('.left', pill), sections = $$('.chapter'); let at = null, down = 0, was = y
 const chapter = () => {
   let c = sections[0]; for (const s of sections) if (s.offsetTop <= y + V * .4) c = s
   if (c !== at) { const first = !at; at = c; left.textContent = c.dataset.left; for (const a of $$('a', menu)) a.hash === '#' + c.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); down = 0; pill.classList.remove('away'); if (!first) try { history.replaceState(history.state, '', c === sections[0] ? location.pathname + location.search : '#' + c.id) } catch {} }
-  const d = y - was; was = y; if (d > 0) down += d; else if (d < -2) { down = 0; pill.classList.remove('away') } if (!wide && down > 260) pill.classList.add('away')
+  const d = y - was; was = y; root.classList.toggle('alone', c.id === 'declaration'); if (d > 0) down += d; else if (d < -2) { down = 0; pill.classList.remove('away') } if (!wide && down > 260) pill.classList.add('away')
 }
 const shut = d => { if (d.open) { d.close(); if (history.state?.layer) history.back() } }, lay = d => { if (d.open) return; stood = scrollY; try { history.scrollRestoration = 'manual'; history.pushState({ layer: 1, y: stood }, '') } catch {} d.showModal() }      // the back key of the phone closes it, and the reader stands where they stood
 let stood = null
@@ -218,9 +232,9 @@ try { history.scrollRestoration = 'auto'; if (history.state?.layer) { stood = hi
 let W = innerWidth; layout()
 Promise.all(['700 1em Karantina', '400 1em Assistant', '700 1em Assistant'].map(f => doc.fonts.load(f, 'א0'))).catch(() => 0).then(layout)
 addEventListener('beforeprint', () => { for (const m of doc.images) m.loading = 'eager' })
-addEventListener('scroll', kick, { passive: true }); addEventListener('resize', () => { if (innerWidth !== W || wide !== WIDE.matches || (wide && innerHeight !== V)) { const q = now(y).s, f = Math.max(0, y - q.S) / q.H; W = innerWidth; layout(); scrollTo({ top: Math.round(q.S + f * q.H), behavior: 'instant' }) } else { V = innerHeight; kick() } })
-new ResizeObserver(() => { const h = doc.body.offsetHeight; if (h !== measure.h) { measure.h = h; fit(); measure(); kick() } }).observe(doc.body)
+addEventListener('scroll', kick, { passive: true }); addEventListener('resize', () => { if (innerWidth !== W || wide !== WIDE.matches || (wide && innerHeight !== V)) { const { s: q, t } = now(y), f = Math.max(0, y - q.S) / q.H; W = innerWidth; layout(); scrollTo({ top: Math.round(q.S + (q.stays && t >= 1 ? Math.max(f * q.H, wide ? (Math.max(0, q.T - V) + q.R) * .7 : q.R) : f * q.H)), behavior: 'instant' }); if (stood !== null) stood = scrollY } else { V = innerHeight; kick() } })
+new ResizeObserver(() => { const h = doc.body.offsetHeight; if (h !== measure.h) { measure.h = h; fit(); SV.wall?.fit(); measure(); kick() } }).observe(doc.body)
 doc.addEventListener('visibilitychange', () => { if (!doc.hidden) { last = ''; kick() } })
 if (!dead) { const start = () => (window.requestIdleCallback || setTimeout)(() => boot()); doc.readyState === 'complete' ? start() : addEventListener('load', start) }
-SV.page = { stops, now, seen, between, measure, kick, packs, get E() { return E }, get M() { return M }, get dead() { return dead }, get grade() { return grade }, get canvas() { return canvas }, paint, size, view, over, quit, need, lend, give, get idle() { return !raf && !busy && (dead || !!M) } }
+SV.page = { stops, now, seen, between, measure, kick, packs, get E() { return E }, get M() { return M }, get dead() { return dead }, get grade() { return grade }, get canvas() { return canvas }, get wide() { return wide }, paint, size, view, over, arc, quit, need, lend, give, get idle() { return !raf && !busy && (dead || !!M) } }
 })()
