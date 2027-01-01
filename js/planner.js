@@ -214,7 +214,7 @@ const sentence = () => {
   ten.hidden = !st.maj.includes('cs'); (b === 'cs' ? picks.second : picks.first).after(ten)
 }
 const numbers = () => {
-  const Q = R.sem.map(s => s.p), lo = Math.min(...Q), hi = Math.max(...Q), v = { total: R.total, units: R.units, free: R.free, week: lo === hi ? lo : `<bdi dir="ltr">${lo}–${hi}</bdi>` }; for (const e of nums) e.innerHTML = v[e.dataset.n]
+  const Q = R.sem.map(s => s.p), lo = Math.min(...Q), hi = Math.max(...Q), v = { total: R.total, units: R.units, free: R.free, tests: R.sem.reduce((a, s) => a + s.ex, 0), week: lo === hi ? lo : `<bdi dir="ltr">${lo}–${hi}</bdi>` }; for (const e of nums) e.innerHTML = v[e.dataset.n]
   const text = bad.say || [WORD.ok, ...R.note].join(' '); if (say.textContent !== text) say.textContent = text; undo.hidden = !st.own; second.hidden = st.maj.length < 2
   names.forEach((b, i) => { $('span', b).textContent = Q[i]; b.setAttribute('aria-label', `${SEM[i]}: ${Q[i]} ${WORD.week}`) })
 }

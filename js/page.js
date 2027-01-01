@@ -9,14 +9,14 @@ const WIDE = matchMedia('(min-width:900px) and (min-aspect-ratio:1/1),(orientati
 let wide = WIDE.matches
 
 /* ---------- the stops of the page and where they lie ---------- */
-const stops = $$('.stop').map((el, i) => ({ i, el, name: el.id, kind: el.dataset.kind, pic: $('.pic', el), text: $('.text', el), col: $('.wall>.col', el), then: el.id === 'plan' ? $('.then', el) : null, live: false, stays: el.id === 'plan', S: 0, H: 0, P: 0, R: 0, T: 0, L: 0 }))
+const stops = $$('.stop').map((el, i) => ({ i, el, name: el.id, kind: el.dataset.kind, pic: $('.pic', el), text: $('.text', el), col: $('.wall>.col', el), then: $('.then', el), live: false, stays: el.id === 'plan', S: 0, H: 0, P: 0, R: 0, T: 0, L: 0 }))
 const byName = Object.fromEntries(stops.map(s => [s.name, s])), num = (el, n) => parseFloat(getComputedStyle(el).getPropertyValue(n)) || 0
 let V = innerHeight, y = scrollY, Y = y, moved = 0
 
 const fit = () => {                                               // a text that does not fit beside its picture must not stand still: this stop gets no way to scroll
   wide = WIDE.matches; const q = doc.createElement('div'); q.style.cssText = 'position:absolute;visibility:hidden;height:100svh'; doc.body.append(q); const small = q.offsetHeight || innerHeight; q.remove()
   const b = $('.label'), h = b && $('.col', b.closest('.stop')); if (h) { b.hidden = false; b.hidden = h.getBoundingClientRect().bottom > b.getBoundingClientRect().top && h.getBoundingClientRect().left < b.getBoundingClientRect().right }      // very large text: the words of the first screen need the place
-  for (const s of stops) if (s.text) { s.tight = !wide && s.col.offsetHeight + 20 > small - s.pic.offsetHeight; if (wide) { if (s.then) { s.then.style.marginTop = 0; s.then.style.marginTop = Math.max(0, innerHeight - s.then.offsetTop) + 'px' } s.el.style.setProperty('--t', (s.then ? s.then.offsetTop : s.text.offsetHeight) + 'px') } else if (s.then) s.then.style.marginTop = '' }      // then = the last part of the text. On a laptop it comes when the reader scrolls on, the picture still stands there
+  for (const s of stops) if (s.text) { s.tight = !wide && s.col.offsetHeight + 20 > small - s.pic.offsetHeight; if (wide) { if (s.then) { s.then.style.marginTop = 0; if (s.stays || (root.classList.contains('live') && !s.el.classList.contains('still'))) s.then.style.marginTop = Math.max(0, innerHeight - s.then.offsetTop) + 'px' } s.el.style.setProperty('--t', (s.then ? s.then.offsetTop : s.text.offsetHeight) + 'px') } else if (s.then) s.then.style.marginTop = '' }      // then = the last part of the text. On a laptop it waits below the screen while the picture moves, so the title stays beside the picture, and comes when the reader scrolls on
 }
 const measure = () => {
   V = innerHeight

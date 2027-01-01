@@ -4,6 +4,7 @@
 @font-face{font-family:Karantina;src:url(../fonts/karantina-num.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+00A0,U+2013}
 @font-face{font-family:Assistant;src:url(../fonts/assistant-he.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
 @font-face{font-family:Assistant;src:url(../fonts/assistant-num.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0020-007E,U+00A0,U+00B7,U+00D7,U+2013,U+201C-201D}
+@font-face{font-family:Assistant;src:url(../fonts/assistant-latin.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0041-005A,U+0061-007A}      /* the file above has only a few letters. This one has all of them, and it only loads when a page needs it */
 
 :root{--page:#F5F2EA;--plot:#E9E4D8;--ink:#242721;--soft:#4A4B43;--green:#0A5F52;--line:#7F7763;--coral:#D15836;--s:1vh;--p:clamp(40*var(--s),100*var(--s) - 22rem,560px)}
 @supports (height:1svh){:root{--s:1svh}}      /* svh: the height that is left while the bars of the browser are open. Phones from before 2022 don't know it */
@@ -46,7 +47,9 @@ ul.one li{padding:0!important;font-weight:500;font-size:1.5rem;line-height:2.125
 .open-box{border:2px dashed var(--line);padding:1.5rem 1.125rem 1.25rem;margin-top:2.25rem;position:relative}
 .open-box h3{font-size:1.375rem;line-height:1.8125rem;font-weight:700;margin-bottom:.5rem}
 .open-box .tag{position:absolute;top:-.875rem;inset-inline-start:.875rem;background:var(--page);padding:0 .5rem;font-size:1.0625rem;line-height:1.625rem;color:var(--soft)}
-.open-box>*+*{margin-top:.75rem}
+.open-box>*+*{margin-top:.75rem}.open-box>.tag+*{margin-top:0}.open-box ul:not(.boxes) li{position:relative;padding-inline-start:1.125rem}
+/* a small heading inside a chapter, and what follows a sum of money */
+.col>h3{font-size:1.375rem;line-height:1.8125rem;font-weight:700;margin-bottom:.375rem}.more .col>*+h3{margin-top:1.75rem}.after{display:block;margin-top:.5rem}.more .col>*+.leads,.more .col>*+ul{margin-top:1.375rem}
 
 /* ---------- the numbers ---------- */
 .price{display:block;font-weight:800;font-size:2.375rem;line-height:1.15;margin:.25rem 0}.price.two{font-size:1.75rem;line-height:1.25}.warn{display:block}
@@ -69,7 +72,7 @@ td.s{flex:1 0 100%}.scale{width:100%;height:auto;max-width:21rem}
 .on .pic img{opacity:0;transition:opacity .12s}.on.rest .pic img{opacity:1;transition:opacity .3s}
 .pic.room{background:var(--plot)}
 .wall{position:sticky;top:var(--p);min-height:calc(100vh - var(--p));background:var(--page);padding:.875rem 1.25rem .5rem}
-.more{position:relative;background:var(--page);padding:1rem 1.25rem 2.5rem}.more .note+.leads{margin-top:1.75rem}
+.more{position:relative;background:var(--page);padding:1rem 1.25rem 2.5rem}.more .note+.leads{margin-top:1.75rem}.more:not(:last-child){padding-bottom:1rem}.more+.then{padding-top:.75rem}
 .text{display:contents}
 .run{height:0}.live .run{height:calc(var(--run)*1px)}.live .still .run{height:0}
 /* phone: the picture takes the height that the words leave. Tall: few words. Low: pictures that must be seen from edge to edge */
@@ -133,6 +136,8 @@ td.s{flex:1 0 100%}.scale{width:100%;height:auto;max-width:21rem}
 .print{width:fit-content;min-height:2.75rem;color:var(--green);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
 summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-items:center;gap:.625rem;list-style:none}summary::-webkit-details-marker{display:none}
 summary::before{content:"";width:.625rem;height:.625rem;border:solid var(--green);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(2px,-2px);flex:none}details[open] summary::before{transform:rotate(135deg)}
+/* a proposal keeps its dashed frame when it is closed */
+.col>details{margin-top:.75rem}.col>details+details{margin-top:0}.col>details[open]+details:not(.open-box){margin-top:.75rem}.col>details.open-box{margin-top:1.75rem;padding:.625rem 1.125rem .375rem}.col>details.open-box[open]{padding-bottom:1.25rem}.open-box summary .tag{font-weight:400}.col>details .leads b{font-size:1.25rem;line-height:1.75rem}.col>details>summary+.leads{margin-top:.625rem}.col>details>p+p,.col>details>ul+p{margin-top:.75rem}
 dl{font-size:1.0625rem;line-height:1.6875rem;margin:.5rem 0 1.5rem}dt{font-weight:700;margin-top:1rem}
 
 /* ---------- pill and menu ---------- */
@@ -160,7 +165,7 @@ dl{font-size:1.0625rem;line-height:1.6875rem;margin:.5rem 0 1.5rem}dt{font-weigh
   .text{display:block;position:sticky;top:min(0px,100vh - var(--t,0px));width:var(--col);min-height:100vh}
   .stop{min-height:100vh}.stop::after{content:"";display:block;clear:both;height:0}.live .stop:not(.hero,.still)::after{height:calc(var(--hold)*1px)}
   .wall,.more{position:static;min-height:0;padding:0 var(--pad)}.wall{padding-top:6rem}.wall:last-child,.pin:last-child>.wall{padding-bottom:4rem}.more{padding-top:1.5rem;padding-bottom:4rem}
-  .run{display:none}.col{max-width:26rem}
+  .run{display:none}.col{max-width:26rem}#roof .wall{padding-top:30vh}#hour .wall{padding-top:22vh}
   .pin:last-child .wall{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:4rem}.pin:last-child .wall>.col{flex:none}
   .count{display:none}.pic .count{display:flex;position:absolute;inset-inline:0;bottom:max(1.75rem,50vh - 50% - 2rem);justify-content:center;gap:2.5rem;font-size:1.25rem;line-height:1.75rem;margin:0;z-index:2;transition:opacity .2s}.gone .pic .count{opacity:0}
   .hero{min-height:100vh;--u:max(1vw,1.6vh);padding:4rem var(--pad) 0}.hero .col{max-width:none}.hero .pic{float:none;width:auto;height:auto}.hero .pic img{object-position:0 0}
@@ -183,6 +188,7 @@ dl{font-size:1.0625rem;line-height:1.6875rem;margin:.5rem 0 1.5rem}dt{font-weigh
   .state{min-height:4.25rem}.big .sem b{font-size:2.125rem;line-height:1.9375rem}.big .sem span{font-size:1.25rem;line-height:1.625rem}.inside h3{top:5.5rem;font-size:3.25rem;line-height:2.75rem}.inside .n{top:8.5rem;font-size:1.125rem;display:block}.inside .said{display:none}.inside .x{position:absolute;top:5.375rem;left:3rem;background:none}.rows li{font-size:1.1875rem;line-height:1.4375rem}.rows small{font-size:1rem;line-height:1.125rem}.choice{font-size:1.5rem;line-height:2.875rem}.sums{font-size:1.125rem;line-height:1.75rem}
   .pill{top:1.75rem;left:3rem;font-size:1.0625rem}.x{top:1.75rem;left:3rem}.end{padding:4rem var(--pad)}.menu b{font-size:2.25rem;line-height:2.125rem}
 }
+@media (min-width:900px) and (min-aspect-ratio:1/1) and (max-height:800px) and (hover:hover){#plan .more{padding-top:1rem}.choice{line-height:2.25rem}.sums{margin-top:.25rem}.state{min-height:3.5rem}}
 @media (orientation:landscape) and (max-height:500px){:root{--col:50vw;--pad:max(1.5rem,env(safe-area-inset-left),env(safe-area-inset-right))}.pill,.x,.list{left:max(1rem,env(safe-area-inset-left))}.bar{inset-inline:max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))}.hero{padding-top:3.5rem}h1{font-size:3.5rem}h2{font-size:2.75rem}h2.huge{font-size:4rem}.wall{padding-top:1.25rem}.label{font-size:.9375rem;line-height:1.25rem}.hero .first{font-size:1.125rem;line-height:1.625rem;max-width:20rem}}
 
 /* the live view of a laptop: always at the same place, the page scrolls over it */
